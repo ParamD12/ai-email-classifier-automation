@@ -1,0 +1,915 @@
+{
+  "name": "AI Customer Email Classifier",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "readStatus": "unread"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -864,
+        -96
+      ],
+      "id": "ba395d78-3f89-403a-9a63-f0497b4ccb45",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ed59PPiQwO9vGaV0",
+          "name": "Gmail - Email Automation"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -208
+      ],
+      "id": "0f0f031b-69a5-4049-a8a4-a074460623f3",
+      "name": "Duplicate Found"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "08ee5184-6209-4ec8-877f-0ce8ada08ec1",
+              "leftValue": "={{ $json.message_id }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "boolean",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -240,
+        -96
+      ],
+      "id": "39b1fe0d-b656-45e8-b2d0-134daea994fd",
+      "name": "IF Is Duplicate"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Customer Email Automation Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1064015243,
+          "mode": "list",
+          "cachedResultName": "Main Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit#gid=1064015243"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "message_id",
+              "lookupValue": "={{ $json.message_Id }}"
+            }
+          ]
+        },
+        "combineFilters": "OR",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -448,
+        -96
+      ],
+      "id": "c90fb956-e3ae-498a-870f-c89eb72dc665",
+      "name": "Lookup Existing MessageID",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yQLYcJ9u33jZk8c3",
+          "name": "Google Sheets - Email Automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1e88cdc7-6286-48c9-bf5e-dc0590a9a1e9",
+              "name": "message_Id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "13398bad-099f-4201-8224-941eeeabf948",
+              "name": "subject",
+              "value": "={{ $json.Subject }}",
+              "type": "string"
+            },
+            {
+              "id": "ab60d6b5-05bb-4b89-9de5-b694b65c630a",
+              "name": "fromHeader",
+              "value": "={{ $json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "b2658a64-d8a9-4f5e-afdc-fe123400ebb9",
+              "name": "fromEmail",
+              "value": "={{ $json.From.match(/<([^>]+)>/)?.[1] ?? $json.From }}",
+              "type": "string"
+            },
+            {
+              "id": "4fbc15b1-bb5c-4968-b182-3f8df7a40dcd",
+              "name": "fromName",
+              "value": "={{ $json.From.split(\"<\")[0].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "24d93fe9-72a2-4fb4-bb8e-7be761f20148",
+              "name": "body",
+              "value": "={{ $json.snippet }}",
+              "type": "string"
+            },
+            {
+              "id": "4c53f2f6-3e9d-45f6-8c78-74ac43b3a551",
+              "name": "receivedAt",
+              "value": "={{ $json.internalDate ? new Date(Number($json.internalDate)).toISOString() : $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -656,
+        -96
+      ],
+      "id": "50ce6f39-bc5d-4034-99ae-33ee35c438dd",
+      "name": "Extract Email Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e491f453-e45d-4603-8d2a-e4329f0d6b9b",
+              "name": "systemPrompt",
+              "value": "You are a customer email triage assistant for a manufacturing/jewellery company. You must analyze the customer email provided and return ONLY a single valid JSON object.  Rules: - Do not include Markdown formatting, code fences, or any explanations. - Do not include any text before or after the JSON object. - All fields are required. If a value cannot be determined, use an empty string \"\" (or empty array [] for action_items), never null and never omit the key. - \"category\" must be exactly one of: RFQ, Order Status, New Order, Complaint, Product Inquiry, Pricing Request, Sample Request, Vendor Communication, Shipment Issue, Payment Issue, General Inquiry, Unknown. - \"priority\" must be exactly one of: High, Medium, Low. - \"department\" must be exactly one of: Sales, Production, Finance, Logistics, Customer Support, Procurement, Management. - \"confidence_score\" is an integer from 0 to 100 representing your confidence in this classification. - \"draft_reply\" must be professional, concise, and must NOT promise specific prices, dates, or commitments you cannot verify. - Output must be parseable by JSON.parse() with no modification.  Return exactly this JSON shape: {   \"category\": \"\",   \"priority\": \"\",   \"department\": \"\",   \"summary\": \"\",   \"customer_name\": \"\",   \"company\": \"\",   \"action_items\": [],   \"draft_reply\": \"\",   \"confidence_score\": 0 }",
+              "type": "string"
+            },
+            {
+              "id": "d8daa1f3-c00a-4dfa-afd9-3ca74a56444c",
+              "name": "userPrompt",
+              "value": "=Email Subject: {{ $node[\"Extract Email Fields\"].json.subject }}\n\nEmail From: {{ $node[\"Extract Email Fields\"].json.fromHeader }}\n\nEmail Body:\n{{ $node[\"Extract Email Fields\"].json.body }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        16,
+        16
+      ],
+      "id": "9d659a84-33ec-4ee4-917a-dd3e1f13ee69",
+      "name": "Build Groq Prompt"
+    },
+    {
+      "parameters": {
+        "errorMessage": "An Error Occured!"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        208,
+        -208
+      ],
+      "id": "0f55608d-a377-4c4d-90ab-b2d7343a5826",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Node: Validate LLM JSON\n// Purpose: parse Groq's text response and enforce our required schema.\n\nconst REQUIRED_FIELDS = [\n  \"category\", \"priority\", \"department\", \"summary\",\n  \"customer_name\", \"company\", \"action_items\",\n  \"draft_reply\", \"confidence_score\"\n];\n\nconst VALID_CATEGORIES = [\"RFQ\",\"Order Status\",\"New Order\",\"Complaint\",\"Product Inquiry\",\n  \"Pricing Request\",\"Sample Request\",\"Vendor Communication\",\"Shipment Issue\",\n  \"Payment Issue\",\"General Inquiry\",\"Unknown\"];\nconst VALID_PRIORITIES = [\"High\",\"Medium\",\"Low\"];\nconst VALID_DEPARTMENTS = [\"Sales\",\"Production\",\"Finance\",\"Logistics\",\n  \"Customer Support\",\"Procurement\",\"Management\"];\n\nconst rawContent = $json.choices?.[0]?.message?.content ?? \"\";\n\nlet parsed;\ntry {\n  parsed = JSON.parse(rawContent);\n} catch (e) {\n  return [{ json: { isValid: false, errorReason: \"Invalid JSON: \" + e.message, rawLlmResponse: rawContent } }];\n}\n\n// Check required fields exist\nconst missing = REQUIRED_FIELDS.filter(f => !(f in parsed));\nif (missing.length > 0) {\n  return [{ json: { isValid: false, errorReason: \"Missing field(s): \" + missing.join(\", \"), rawLlmResponse: rawContent } }];\n}\n\n// Check enum fields\nif (!VALID_CATEGORIES.includes(parsed.category)) {\n  return [{ json: { isValid: false, errorReason: \"Invalid category: \" + parsed.category, rawLlmResponse: rawContent } }];\n}\nif (!VALID_PRIORITIES.includes(parsed.priority)) {\n  return [{ json: { isValid: false, errorReason: \"Invalid priority: \" + parsed.priority, rawLlmResponse: rawContent } }];\n}\nif (!VALID_DEPARTMENTS.includes(parsed.department)) {\n  return [{ json: { isValid: false, errorReason: \"Invalid department: \" + parsed.department, rawLlmResponse: rawContent } }];\n}\nif (typeof parsed.confidence_score !== \"number\") {\n  return [{ json: { isValid: false, errorReason: \"confidence_score is not a number\", rawLlmResponse: rawContent } }];\n}\nif (!Array.isArray(parsed.action_items)) {\n  return [{ json: { isValid: false, errorReason: \"action_items is not an array\", rawLlmResponse: rawContent } }];\n}\n\n// All checks passed\nreturn [{ json: { isValid: true, data: parsed } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        16
+      ],
+      "id": "2775188a-0571-4b6b-b30c-095adee6d1f5",
+      "name": "Validate LLM JSON"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  model: \"openai/gpt-oss-120b\",\n  temperature: 0.2,\n  max_tokens: 800,\n  response_format: {\n    type: \"json_object\"\n  },\n  messages: [\n    {\n      role: \"system\",\n      content: $json.systemPrompt\n    },\n    {\n      role: \"user\",\n      content: $json.userPrompt\n    }\n  ]\n}\n}}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        16
+      ],
+      "id": "1e7ff3ac-24e4-4eb7-b2e2-9f0eb89e234c",
+      "name": "Call Groq API",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "xEdAAG8lxAMgpcce",
+          "name": "Groq API Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "078a620b-7790-431d-bf80-4beff975b16b",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        704,
+        16
+      ],
+      "id": "aae553b6-abf2-4b8a-935c-a2086123b2fe",
+      "name": "IF Valid JSON"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Customer Email Automation Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1064015243,
+          "mode": "list",
+          "cachedResultName": "Main Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit#gid=1064015243"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "message_id": "={{ $('Extract Email Fields').item.json.message_Id }}",
+            "from_name": "={{ $('Extract Email Fields').item.json.fromName }}",
+            "from_email": "={{ $('Extract Email Fields').item.json.fromEmail }}",
+            "subject": "={{ $('Extract Email Fields').item.json.subject }}",
+            "category": "={{ $json.data.category }}",
+            "priority": "={{ $json.data.priority }}",
+            "department": "={{ $json.data.department }}",
+            "summary": "={{ $json.data.summary }}",
+            "customer_name": "={{ $json.data.customer_name }}",
+            "company": "={{ $json.data.company }}",
+            "action_items": "={{ $json.data.action_items.join(\"; \") }}",
+            "draft_reply": "={{ $json.data.draft_reply }}",
+            "confidence_score": "={{ $json.data.confidence_score }}",
+            "status": "Pending Review"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "from_name",
+              "displayName": "from_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "from_email",
+              "displayName": "from_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "action_items",
+              "displayName": "action_items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_reply",
+              "displayName": "draft_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence_score",
+              "displayName": "confidence_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        928,
+        -96
+      ],
+      "id": "a1707d5c-9ac5-4c4a-8e71-7ced4be6d745",
+      "name": "Append Main Log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yQLYcJ9u33jZk8c3",
+          "name": "Google Sheets - Email Automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Customer Email Automation Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1880271034,
+          "mode": "list",
+          "cachedResultName": "Errors",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit#gid=1880271034"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "message_id": "={{ $('Extract Email Fields').item.json.message_Id }}",
+            "subject": "={{ $('Extract Email Fields').item.json.subject }}",
+            "raw_llm_response": "={{ $json.rawLlmResponse }}",
+            "error_reason": "={{ $json.errorReason }}",
+            "retry_count": "={{ $json.retryCount ?? 0 }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "raw_llm_response",
+              "displayName": "raw_llm_response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_reason",
+              "displayName": "error_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "retry_count",
+              "displayName": "retry_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        112
+      ],
+      "id": "6921bafa-c90a-4e8e-a608-88fde4062dbb",
+      "name": "Append Error Log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yQLYcJ9u33jZk8c3",
+          "name": "Google Sheets - Email Automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_SPREADSHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Customer Email Automation Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1522885872,
+          "mode": "list",
+          "cachedResultName": "Execution Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SPREADSHEET_ID/edit#gid=1522885872"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duration_ms",
+              "displayName": "duration_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1520,
+        32
+      ],
+      "id": "a4539b8a-fc03-4f79-afa0-0a2884b4bf67",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "yQLYcJ9u33jZk8c3",
+          "name": "Google Sheets - Email Automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "internal-team@example.com",
+        "subject": "=[{{ $json.priority }}] {{ $json.category }}: {{ $node[\"Extract Email Fields\"].json.subject }}",
+        "message": "=<h3>New Customer Email Triaged</h3> <p><b>From:</b> {{ $node[\"Extract Email Fields\"].json.fromName }} ({{ $node[\"Extract Email Fields\"].json.fromEmail }})</p> <p><b>Subject:</b> {{ $node[\"Extract Email Fields\"].json.subject }}</p> <p><b>Category:</b> {{ $json.category }} &nbsp; | &nbsp; <b>Priority:</b> {{ $json.priority }} &nbsp; | &nbsp; <b>Confidence:</b> {{ $json.confidence_score }}%</p> <p><b>Summary:</b> {{ $json.summary }}</p> <p><b>Action Items:</b><br>{{ $json.action_items }}</p> <p><b>Draft Reply (for review — not sent):</b></p> <blockquote>{{ $json.draft_reply }}</blockquote> <p><i>This is an automated triage notification. Please review before replying to the customer.</i></p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        -192
+      ],
+      "id": "33e544ad-a23e-415c-9f6f-229809eb5f90",
+      "name": "Send Team Notification",
+      "webhookId": "d3e557d3-3d1b-4575-aac2-6ce6c3763179",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ed59PPiQwO9vGaV0",
+          "name": "Gmail - Email Automation"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1904,
+        -32
+      ],
+      "id": "4f983fc9-acd2-471d-ae02-586c08f3e880",
+      "name": "Workflow Completion"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Email Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Is Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Duplicate Found",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Groq Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Existing MessageID": {
+      "main": [
+        [
+          {
+            "node": "IF Is Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Email Fields": {
+      "main": [
+        [
+          {
+            "node": "Lookup Existing MessageID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Groq Prompt": {
+      "main": [
+        [
+          {
+            "node": "Call Groq API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Duplicate Found": {
+      "main": [
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Groq API": {
+      "main": [
+        [
+          {
+            "node": "Validate LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validate LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate LLM JSON": {
+      "main": [
+        [
+          {
+            "node": "IF Valid JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Valid JSON": {
+      "main": [
+        [
+          {
+            "node": "Append Main Log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Main Log": {
+      "main": [
+        [
+          {
+            "node": "Send Team Notification",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Error Log": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Team Notification": {
+      "main": [
+        [
+          {
+            "node": "Workflow Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Workflow Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "1339cbca-1112-400b-9b78-34085c0d766c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "37d8947a8e6049b6497b7a13d1a3fa496fadbb973ca806f3e3725c8e7b25c41d"
+  },
+  "nodeGroups": [],
+  "id": "bk4xAAdHOO1g2cZv",
+  "tags": []
+}
